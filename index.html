@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZAAD Service USSD Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #1f6f3b 0%, #0f291e 65%, #071610 100%);
+      padding: 20px 16px;
+      color: #f8fafc;
+    }
+
+    /* Outer phone wrapper for hardware side buttons */
+    .phone-wrap {
+      position: relative;
+      padding: 0 6px;
+    }
+
+    .side-btn {
+      position: absolute;
+      width: 4px;
+      background: linear-gradient(180deg, #64748b, #334155, #1e293b);
+      border-radius: 3px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
+    .btn-silent { left: 2px; top: 88px; height: 22px; }
+    .btn-vol-up { left: 2px; top: 124px; height: 38px; }
+    .btn-vol-down { left: 2px; top: 172px; height: 38px; }
+    .btn-power { right: 2px; top: 146px; height: 58px; }
+
+    /* Frameless smartphone bezel */
+    .phone {
+      width: 344px;
+      max-width: 92vw;
+      height: 690px;
+      max-height: 86vh;
+      background: linear-gradient(145deg, #27272a, #09090b);
+      border-radius: 48px;
+      padding: 12px;
+      box-shadow:
+        0 30px 75px rgba(0, 0, 0, 0.6),
+        inset 0 0 0 2px #3f3f46,
+        inset 0 0 0 4px #18181b;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .screen {
+      flex: 1;
+      background: #064e3b;
+      border-radius: 38px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* Status Bar + Dynamic Island */
+    .status-bar {
+      height: 40px;
+      padding: 10px 20px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(20, 83, 45, 0.85);
+      backdrop-filter: blur(8px);
+      position: relative;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+
+    .island {
+      width: 98px;
+      height: 24px;
+      background: #000000;
+      border-radius: 999px;
+      position: absolute;
+      left: 50%;
+      top: 8px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 9px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    }
+
+    .island-cam {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #3b82f6 0%, #1e293b 50%, #09090b 100%);
+      border: 1px solid #334155;
+    }
+
+    .status-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    /* Green Gradient Wallpaper */
+    .wallpaper {
+      flex: 1;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(74, 222, 128, 0.25) 0%, transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(16, 185, 129, 0.2) 0%, transparent 45%),
+        linear-gradient(180deg, #166534 0%, #064e3b 52%, #022c22 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow: hidden;
+    }
+
+    /* Clean White Frosted USSD Dialog Card */
+    .ussd-dialog {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow:
+        0 20px 45px rgba(0, 0, 0, 0.38),
+        0 0 0 1px rgba(255, 255, 255, 0.6) inset;
+      display: flex;
+      flex-direction: column;
+      animation: popIn 0.2s ease-out;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .ussd-header {
+      background: linear-gradient(90deg, #15803d, #16a34a);
+      color: #ffffff;
+      padding: 13px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: 0.8px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+
+    .ussd-body {
+      padding: 16px 16px 12px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: #111827;
+      white-space: pre-line;
+      min-height: 245px;
+      max-height: 315px;
+      overflow-y: auto;
+      font-weight: 500;
+    }
+
+    /* Custom subtle scrollbar inside USSD body */
+    .ussd-body::-webkit-scrollbar {
+      width: 4px;
+    }
+    .ussd-body::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+
+    .input-box {
+      padding: 2px 14px 14px;
+    }
+
+    .input-box input {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #0f172a;
+      background: #f8fafc;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .input-box input:focus {
+      border-color: #16a34a;
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-top: 1px solid #e2e8f0;
+      background: rgba(248, 250, 252, 0.9);
+    }
+
+    .actions button {
+      border: 0;
+      padding: 13px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: transparent;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+
+    .actions button:hover {
+      background: #e2e8f0;
+    }
+
+    .actions button:active {
+      transform: scale(0.98);
+    }
+
+    .actions button:first-child {
+      border-right: 1px solid #e2e8f0;
+      color: #dc2626;
+    }
+
+    .actions button:last-child {
+      color: #15803d;
+    }
+
+    /* Bottom Home Gesture Bar */
+    .home-bar-wrap {
+      background: #022c22;
+      padding: 10px 0 12px;
+      display: flex;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .home-bar-wrap:hover .home-bar {
+      background: rgba(255, 255, 255, 0.95);
+    }
+
+    .home-bar {
+      width: 124px;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.72);
+      border-radius: 999px;
+      transition: background 0.15s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-wrap">
+    <!-- Hardware side buttons -->
+    <div class="side-btn btn-silent"></div>
+    <div class="side-btn btn-vol-up"></div>
+    <div class="side-btn btn-vol-down"></div>
+    <div class="side-btn btn-power"></div>
+
+    <!-- Smartphone Frame -->
+    <div class="phone">
+      <div class="screen">
+        <!-- Status Bar with Dynamic Island -->
+        <div class="status-bar">
+          <span id="clock">20:00</span>
+          <div class="island" aria-hidden="true">
+            <div class="island-cam"></div>
+          </div>
+          <div class="status-right">
+            <span>5G</span>
+            <!-- Signal icon -->
+            <svg width="13" height="10" viewBox="0 0 13 10" fill="currentColor" aria-hidden="true">
+              <rect x="0" y="7" width="2.2" height="3" rx="0.5"/>
+              <rect x="3.5" y="5" width="2.2" height="5" rx="0.5"/>
+              <rect x="7" y="2.5" width="2.2" height="7.5" rx="0.5"/>
+              <rect x="10.5" y="0" width="2.2" height="10" rx="0.5"/>
+            </svg>
+            <!-- Battery icon -->
+            <svg width="20" height="10" viewBox="0 0 20 10" fill="none" aria-hidden="true">
+              <rect x="0.7" y="0.7" width="16.6" height="8.6" rx="2.2" stroke="currentColor" stroke-width="1.2"/>
+              <rect x="2.4" y="2.4" width="13.2" height="5.2" rx="1" fill="#4ade80"/>
+              <rect x="18.2" y="3" width="1.5" height="4" rx="0.6" fill="currentColor"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Green Gradient Wallpaper + Frosted USSD Dialog -->
+        <div class="wallpaper">
+          <div class="ussd-dialog" role="dialog" aria-labelledby="ussdTitle">
+            <div class="ussd-header" id="ussdTitle">-ZAAD SERVICES-</div>
+            <div class="ussd-body" id="screenText"></div>
+            <div class="input-box">
+              <input
+                id="ussdInput"
+                type="text"
+                placeholder="Enter option (0-9)"
+                autocomplete="off"
+              />
+            </div>
+            <div class="actions">
+              <button type="button" id="cancelBtn">Cancel</button>
+              <button type="button" id="sendBtn">Send</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Home Indicator Bar (click to restart USSD) -->
+        <div
+          class="home-bar-wrap"
+          id="resetSessionBtn"
+          title="Click to restart USSD session"
+          role="button"
+          tabindex="0"
+          aria-label="Restart USSD session"
+        >
+          <div class="home-bar"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "zaad_ussd_state_v2";
+    const EXCHANGE_RATE_SLSH = 10000; // 1 USD = 10,000 SLSH
+
+    const defaultState = {
+      balance: 250.00,
+      pin: "1234",
+      accountName: "ZAAD Subscriber",
+      accountNumber: "0634000123",
+      slshBalance: 0,
+      transactions: [
+        {
+          type: "INIT",
+          detail: "Opening balance",
+          amount: 250.00,
+          date: new Date().toLocaleString()
+        }
+      ]
+    };
+
+    // Live clock update
+    function updateClock() {
+      const now = new Date();
+      const clockEl = document.getElementById("clock");
+      if (clockEl) {
+        clockEl.textContent = now.toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        });
+      }
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    // Load persisted state from localStorage
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        return {
+          balance: typeof parsed.balance === "number" ? parsed.balance : defaultState.balance,
+          pin: typeof parsed.pin === "string" ? parsed.pin : defaultState.pin,
+          accountName: typeof parsed.accountName === "string" ? parsed.accountName : defaultState.accountName,
+          accountNumber: typeof parsed.accountNumber === "string" ? parsed.accountNumber : defaultState.accountNumber,
+          slshBalance: typeof parsed.slshBalance === "number" ? parsed.slshBalance : 0,
+          transactions: Array.isArray(parsed.transactions) ? parsed.transactions : defaultState.transactions
+        };
+      } catch (err) {
+        return structuredClone(defaultState);
+      }
+    }
+
+    // Save state to localStorage
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        // Ignore storage quota errors in restricted environments
+      }
+    }
+
+    let state = loadState();
+    let flow = { screen: "MAIN", draft: {}, message: "" };
+
+    const screenText = document.getElementById("screenText");
+    const ussdInput = document.getElementById("ussdInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const cancelBtn = document.getElementById("cancelBtn");
+    const resetSessionBtn = document.getElementById("resetSessionBtn");
+
+    function generateRef() {
+      return "ZD" + Math.floor(100000 + Math.random() * 900000);
+    }
+
+    function addTxn(type, detail, amount) {
+      state.transactions.unshift({
+        type,
+        detail,
+        amount: Number(amount),
+        date: new Date().toLocaleString()
+      });
+      if (state.transactions.length > 25) {
+        state.transactions = state.transactions.slice(0, 25);
+      }
+    }
+
+    function render() {
+      let text = "";
+      ussdInput.type = "text";
+      ussdInput.value = "";
+      ussdInput.placeholder = "Reply...";
+
+      switch (flow.screen) {
+        case "MAIN":
+          text =
+`1. Show Balance
+2. Send Money
+3. Withdraw Cash
+4. Pay Bill
+5. Show Tran
+6. E-Voucher
+7. Account Management
+8. Donation Bank
+9. TAW
+0. EXIT`;
+          ussdInput.placeholder = "Enter option (0-9)";
+          break;
+
+        // 1. Show Balance
+        case "BAL_PIN":
+          text = "Show Balance:\nEnter your 4-digit PIN:";
+          ussdInput.type = "password";
+          ussdInput.placeholder = "4-digit PIN";
+          break;
+
+        // 2. Send Money
+        case "SEND_PHONE":
+          text = "Send Money:\nEnter recipient phone number:";
+          ussdInput.placeholder = "e.g. 0634000000";
+          break;
+        case "SEND_AMOUNT":
+          text = `Send Money to ${flow.draft.phone}:\nEnter amount (USD):`;
+          ussdInput.placeholder = "e.g. 15";
+          break;
+        case "SEND_PIN":
+          text = `Confirm sending $${flow.draft.amount.toFixed(2)} to ${flow.draft.phone}\nEnter PIN:`;
+          ussdInput.type = "password";
+          ussdInput.placeholder = "4-digit PIN";
+          break;
+
+        // 3. Withdraw Cash
+        case "WITHDRAW_AGENT":
+          text = "Withdraw Cash:\nEnter Agent / Merchant number:";
+          ussdInput.placeholder = "e.g. 500123";
+          break;
+        case "WITHDRAW_AMOUNT":
+          text = `Withdraw Cash (Agent ${flow.draft.agent}):\nEnter amount (USD):`;
+          ussdInput.placeholder = "e.g. 20";
+          break;
+        case "WITHDRAW_PIN":
+          text = `Confirm withdrawing $${flow.draft.amount.toFixed(2)} from Agent ${flow.draft.agent}\nEnter PIN:`;
+          ussdInput.type = "password";
+          ussdInput.placeholder = "4-digit PIN";
+          break;
+
+        // 4. Pay Bill
+        case "BILL_TYPE":
+          text = "Pay Bill:\n1. Electricity\n2. Water\n3. Internet\n0. Back";
+          ussdInput.placeholder = "Enter option (0-3)";
+          break;
+        case "BILL_ACCT":
+          text = `Pay ${flow.draft.billType}:\nEnter Account / Meter number:`;
+          ussdInput.placeholder = "e.g. 1029384";
+          break;
+        case "BILL_AMOUNT":
+          text = `Pay ${flow.draft.billType} (${flow.draft.billAcct}):\nEnter amount (USD):`;
+          ussdInput.placeholder = "e.g. 10";
+          break;
+        case "BILL_PIN":
+          text = `Confirm $${flow.draft.amount.toFixed(2)} for ${flow.draft.billType} (${flow.draft.billAcct})\nEnter PIN:`;
+          ussdInput.type = "password";
+          ussdInput.placeholder = "4-digit PIN";
+          break;
+
+        // 5. Show Tran
+        case "TXN_PIN":
+          text = "Show Transactions:\nEnter your 4-digit PIN:";
+          ussdInput.type = "password";
+          ussdInput.placeholder = "4-digit PIN";
+          break;
+        case "TXN_VIEW":
+          if (!state.transactions.length) {
+            text = "No transactions found.\n\nPress Send for Main Menu";
+          } else {
+            const lines = state.transactions.slice(0, 6).map((t, i) =>
+              `${i + 1}. ${t.type}: $${Number(t.amount).toFixed(2)}\n   ${t.detail}\n   ${t.date}`
+            );
+            text = "Last Transactions:\n" + lines.join("\n") + "\n\n0. Back";
+          }
+          ussdInput.placeholder = "Press Send or 0 to return";
+          break;
+
+        // 6. E-Voucher
+        case "VOUCHER_AMOUNT":
+          text = "E-Voucher:\nEnter voucher amount (1, 2, 5, 10 or any USD amount):";
+          ussdInput.placeholder = "e.g. 5";
+          break;
+        case "VOUCHER_PIN":
+          text = `Confirm E-Voucher of $${flow.draft.amount.toFixed(2)}\nEnter PIN:`;
+          ussdInput.type = "password";
+          ussdInput.placeholder = "4-digit PIN";
+          break;
+
+        // 7. Account Management
+        case "ACCT_MENU":
+          text =
+`Account Management:
+1. Change PIN
+2. Check Account Info
+3. Reset Account Balance ($250)
+0. Back`;
+          ussdInput.placeholder = "Enter option (0-3)";
+          break;
+        case "CHANGE_PIN_OLD":
+          text = "Change PIN:\nEnter your current 4-digit PIN:";
+          ussdInput.type = "password";
+          ussdInput.placeholder = "Current PIN";
+          break;
+        case "CHANGE_PIN_NEW":
+          text = "Change PIN:\nEnter new 4-digit PIN:";
+          ussdInput.type = "password";
+          ussdInput.placeholder = "New 4-digit PIN";
+          break;
+
+        // 8. Donation Bank
+        case "DONATE_ORG":
+          text =
+`Donation Bank:
+1. Orphanage Support
+2. Water Wells
+3. Health Care
+0. Back`;
+          ussdInput.placeholder = "Enter option (0-3)";
+          break;
+        case "DONATE_AMOUNT":
+          text = `Donate to ${flow.draft.org}:\nEnter amount (USD):`;
+          ussdInput.placeholder = "e.g. 5";
+          break;
+        case "DONATE_PIN":
+          text = `Confirm donation of $${flow.draft.amount.toFixed(2)} to ${flow.draft.org}\nEnter PIN:`;
+          ussdInput.type = "password";
+          ussdInput.placeholder = "4-digit PIN";
+          break;
+
+        // 9. TAW
+        case "TAW_MENU":
+          text =
+`TAW Services:
+1. Buy Airtime (Self)
+2. Buy Airtime (Other Number)
+3. Convert USD to SLSH
+0. Back`;
+          ussdInput.placeholder = "Enter option (0-3)";
+          break;
+        case "TAW_OTHER_PHONE":
+          text = "Buy Airtime (Other):\nEnter recipient phone number:";
+          ussdInput.placeholder = "e.g. 0634112233";
+          break;
+        case "TAW_AIRTIME_AMOUNT":
+          text = `Buy Airtime (${flow.draft.phone}):\nEnter amount (USD):`;
+          ussdInput.placeholder = "e.g. 2";
+          break;
+        case "TAW_CONVERT_AMOUNT":
+          text = `Convert USD to SLSH\nRate: $1 = ${EXCHANGE_RATE_SLSH.toLocaleString()} SLSH\nEnter USD amount:`;
+          ussdInput.placeholder = "e.g. 10";
+          break;
+        case "TAW_PIN":
+          if (flow.draft.tawType === "CONVERT") {
+            const slsh = flow.draft.amount * EXCHANGE_RATE_SLSH;
+            text = `Confirm converting $${flow.draft.amount.toFixed(2)} to ${slsh.toLocaleString()} SLSH\nEnter PIN:`;
+          } else {
+            text = `Confirm $${flow.draft.amount.toFixed(2)} Airtime for ${flow.draft.phone}\nEnter PIN:`;
+          }
+          ussdInput.type = "password";
+          ussdInput.placeholder = "4-digit PIN";
+          break;
+
+        // Confirmation / Message screen
+        case "MSG":
+          text = `${flow.message}\n\nPress Send for Main Menu`;
+          ussdInput.placeholder = "Press Send";
+          break;
+      }
+
+      screenText.textContent = text;
+      ussdInput.focus();
+    }
+
+    function showMessage(msg) {
+      flow = { screen: "MSG", draft: {}, message: msg };
+      render();
+    }
+
+    function restartSession() {
+      flow = { screen: "MAIN", draft: {}, message: "" };
+      render();
+    }
+
+    function handleSend() {
+      const val = ussdInput.value.trim();
+
+      if (flow.screen === "MSG" || flow.screen === "TXN_VIEW") {
+        return restartSession();
+      }
+
+      // MAIN MENU
+      if (flow.screen === "MAIN") {
+        switch (val) {
+          case "1":
+            flow = { screen: "BAL_PIN", draft: {}, message: "" };
+            return render();
+          case "2":
+            flow = { screen: "SEND_PHONE", draft: {}, message: "" };
+            return render();
+          case "3":
+            flow = { screen: "WITHDRAW_AGENT", draft: {}, message: "" };
+            return render();
+          case "4":
+            flow = { screen: "BILL_TYPE", draft: {}, message: "" };
+            return render();
+          case "5":
+            flow = { screen: "TXN_PIN", draft: {}, message: "" };
+            return render();
+          case "6":
+            flow = { screen: "VOUCHER_AMOUNT", draft: {}, message: "" };
+            return render();
+          case "7":
+            flow = { screen: "ACCT_MENU", draft: {}, message: "" };
+            return render();
+          case "8":
+            flow = { screen: "DONATE_ORG", draft: {}, message: "" };
+            return render();
+          case "9":
+            flow = { screen: "TAW_MENU", draft: {}, message: "" };
+            return render();
+          case "0":
+            return showMessage("Session ended. Thank you for using ZAAD.");
+          default:
+            return showMessage("Invalid option. Please choose 0-9.");
+        }
+      }
+
+      // 1. SHOW BALANCE
+      if (flow.screen === "BAL_PIN") {
+        if (val !== state.pin) return showMessage("Incorrect PIN. Please try again.");
+        return showMessage(
+          `Your ZAAD balance is $${state.balance.toFixed(2)}\nSLSH Wallet: ${state.slshBalance.toLocaleString()} SLSH\nDate: ${new Date().toLocaleString()}`
+        );
+      }
+
+      // 2. SEND MONEY
+      if (flow.screen === "SEND_PHONE") {
+        if (!val) return showMessage("Phone number is required.");
+        flow.draft.phone = val;
+        flow.screen = "SEND_AMOUNT";
+        return render();
+      }
+      if (flow.screen === "SEND_AMOUNT") {
+        const amt = Number(val);
+        if (!Number.isFinite(amt) || amt <= 0) return showMessage("Enter a valid amount.");
+        if (amt > state.balance) return showMessage("Insufficient balance.");
+        flow.draft.amount = amt;
+        flow.screen = "SEND_PIN";
+        return render();
+      }
+      if (flow.screen === "SEND_PIN") {
+        if (val !== state.pin) return showMessage("Incorrect PIN. Transaction cancelled.");
+        const ref = generateRef();
+        state.balance -= flow.draft.amount;
+        addTxn("SENT", `To ${flow.draft.phone} (${ref})`, flow.draft.amount);
+        saveState();
+        return showMessage(
+          `Confirmed!\nSent $${flow.draft.amount.toFixed(2)} to ${flow.draft.phone}.\nRef: ${ref}\nNew balance: $${state.balance.toFixed(2)}`
+        );
+      }
+
+      // 3. WITHDRAW CASH
+      if (flow.screen === "WITHDRAW_AGENT") {
+        if (!val) return showMessage("Agent / Merchant number is required.");
+        flow.draft.agent = val;
+        flow.screen = "WITHDRAW_AMOUNT";
+        return render();
+      }
+      if (flow.screen === "WITHDRAW_AMOUNT") {
+        const amt = Number(val);
+        if (!Number.isFinite(amt) || amt <= 0) return showMessage("Enter a valid amount.");
+        if (amt > state.balance) return showMessage("Insufficient balance.");
+        flow.draft.amount = amt;
+        flow.screen = "WITHDRAW_PIN";
+        return render();
+      }
+      if (flow.screen === "WITHDRAW_PIN") {
+        if (val !== state.pin) return showMessage("Incorrect PIN. Withdrawal cancelled.");
+        const ref = generateRef();
+        state.balance -= flow.draft.amount;
+        addTxn("WITHDRAW", `Agent ${flow.draft.agent} (${ref})`, flow.draft.amount);
+        saveState();
+        return showMessage(
+          `Confirmed!\nWithdrew $${flow.draft.amount.toFixed(2)} from Agent ${flow.draft.agent}.\nRef: ${ref}\nNew balance: $${state.balance.toFixed(2)}`
+        );
+      }
+
+      // 4. PAY BILL
+      if (flow.screen === "BILL_TYPE") {
+        if (val === "0") return restartSession();
+        const billMap = { "1": "Electricity", "2": "Water", "3": "Internet" };
+        if (!billMap[val]) return showMessage("Invalid bill option. Choose 1-3.");
+        flow.draft.billType = billMap[val];
+        flow.screen = "BILL_ACCT";
+        return render();
+      }
+      if (flow.screen === "BILL_ACCT") {
+        if (!val) return showMessage("Account / Meter number is required.");
+        flow.draft.billAcct = val;
+        flow.screen = "BILL_AMOUNT";
+        return render();
+      }
+      if (flow.screen === "BILL_AMOUNT") {
+        const amt = Number(val);
+        if (!Number.isFinite(amt) || amt <= 0) return showMessage("Enter a valid amount.");
+        if (amt > state.balance) return showMessage("Insufficient balance.");
+        flow.draft.amount = amt;
+        flow.screen = "BILL_PIN";
+        return render();
+      }
+      if (flow.screen === "BILL_PIN") {
+        if (val !== state.pin) return showMessage("Incorrect PIN. Payment cancelled.");
+        const ref = generateRef();
+        state.balance -= flow.draft.amount;
+        addTxn("BILL", `${flow.draft.billType} #${flow.draft.billAcct}`, flow.draft.amount);
+        saveState();
+        return showMessage(
+          `Confirmed!\nPaid $${flow.draft.amount.toFixed(2)} for ${flow.draft.billType}.\nAcct: ${flow.draft.billAcct}\nRef: ${ref}\nNew balance: $${state.balance.toFixed(2)}`
+        );
+      }
+
+      // 5. SHOW TRAN
+      if (flow.screen === "TXN_PIN") {
+        if (val !== state.pin) return showMessage("Incorrect PIN. Please try again.");
+        flow.screen = "TXN_VIEW";
+        return render();
+      }
+
+      // 6. E-VOUCHER
+      if (flow.screen === "VOUCHER_AMOUNT") {
+        const amt = Number(val);
+        if (!Number.isFinite(amt) || amt <= 0) return showMessage("Enter a valid voucher amount.");
+        if (amt > state.balance) return showMessage("Insufficient balance.");
+        flow.draft.amount = amt;
+        flow.screen = "VOUCHER_PIN";
+        return render();
+      }
+      if (flow.screen === "VOUCHER_PIN") {
+        if (val !== state.pin) return showMessage("Incorrect PIN. E-Voucher cancelled.");
+        state.balance -= flow.draft.amount;
+        const code = Math.floor(10000000 + Math.random() * 90000000);
+        addTxn("VOUCHER", `Code: ${code}`, flow.draft.amount);
+        saveState();
+        return showMessage(
+          `E-Voucher ($${flow.draft.amount.toFixed(2)}) created!\n8-Digit Code: ${code}\nNew balance: $${state.balance.toFixed(2)}`
+        );
+      }
+
+      // 7. ACCOUNT MANAGEMENT
+      if (flow.screen === "ACCT_MENU") {
+        if (val === "0") return restartSession();
+        if (val === "1") {
+          flow.screen = "CHANGE_PIN_OLD";
+          return render();
+        }
+        if (val === "2") {
+          return showMessage(
+            `Account Info:\nName: ${state.accountName}\nNumber: ${state.accountNumber}\nBalance: $${state.balance.toFixed(2)}\nSLSH: ${state.slshBalance.toLocaleString()} SLSH\nTransactions: ${state.transactions.length}`
+          );
+        }
+        if (val === "3") {
+          state.balance = 250.00;
+          addTxn("RESET", "Account balance reset to $250.00", 250.00);
+          saveState();
+          return showMessage("Account balance has been reset to $250.00.");
+        }
+        return showMessage("Invalid option. Choose 0-3.");
+      }
+      if (flow.screen === "CHANGE_PIN_OLD") {
+        if (val !== state.pin) return showMessage("Current PIN is incorrect.");
+        flow.screen = "CHANGE_PIN_NEW";
+        return render();
+      }
+      if (flow.screen === "CHANGE_PIN_NEW") {
+        if (!/^\d{4}$/.test(val)) return showMessage("New PIN must be exactly 4 digits.");
+        state.pin = val;
+        addTxn("PIN", "Account PIN updated", 0);
+        saveState();
+        return showMessage("Your ZAAD PIN has been updated successfully.");
+      }
+
+      // 8. DONATION BANK
+      if (flow.screen === "DONATE_ORG") {
+        if (val === "0") return restartSession();
+        const orgMap = {
+          "1": "Orphanage Support",
+          "2": "Water Wells",
+          "3": "Health Care"
+        };
+        if (!orgMap[val]) return showMessage("Invalid organization option. Choose 1-3.");
+        flow.draft.org = orgMap[val];
+        flow.screen = "DONATE_AMOUNT";
+        return render();
+      }
+      if (flow.screen === "DONATE_AMOUNT") {
+        const amt = Number(val);
+        if (!Number.isFinite(amt) || amt <= 0) return showMessage("Enter a valid donation amount.");
+        if (amt > state.balance) return showMessage("Insufficient balance.");
+        flow.draft.amount = amt;
+        flow.screen = "DONATE_PIN";
+        return render();
+      }
+      if (flow.screen === "DONATE_PIN") {
+        if (val !== state.pin) return showMessage("Incorrect PIN. Donation cancelled.");
+        const ref = generateRef();
+        state.balance -= flow.draft.amount;
+        addTxn("DONATION", `${flow.draft.org} (${ref})`, flow.draft.amount);
+        saveState();
+        return showMessage(
+          `Thank you for your generosity!\nDonated $${flow.draft.amount.toFixed(2)} to ${flow.draft.org}.\nRef: ${ref}\nNew balance: $${state.balance.toFixed(2)}`
+        );
+      }
+
+      // 9. TAW
+      if (flow.screen === "TAW_MENU") {
+        if (val === "0") return restartSession();
+        if (val === "1") {
+          flow.draft = { tawType: "AIRTIME", phone: state.accountNumber };
+          flow.screen = "TAW_AIRTIME_AMOUNT";
+          return render();
+        }
+        if (val === "2") {
+          flow.draft = { tawType: "AIRTIME" };
+          flow.screen = "TAW_OTHER_PHONE";
+          return render();
+        }
+        if (val === "3") {
+          flow.draft = { tawType: "CONVERT" };
+          flow.screen = "TAW_CONVERT_AMOUNT";
+          return render();
+        }
+        return showMessage("Invalid option. Choose 0-3.");
+      }
+      if (flow.screen === "TAW_OTHER_PHONE") {
+        if (!val) return showMessage("Phone number is required.");
+        flow.draft.phone = val;
+        flow.screen = "TAW_AIRTIME_AMOUNT";
+        return render();
+      }
+      if (flow.screen === "TAW_AIRTIME_AMOUNT") {
+        const amt = Number(val);
+        if (!Number.isFinite(amt) || amt <= 0) return showMessage("Enter a valid amount.");
+        if (amt > state.balance) return showMessage("Insufficient balance.");
+        flow.draft.amount = amt;
+        flow.screen = "TAW_PIN";
+        return render();
+      }
+      if (flow.screen === "TAW_CONVERT_AMOUNT") {
+        const amt = Number(val);
+        if (!Number.isFinite(amt) || amt <= 0) return showMessage("Enter a valid USD amount.");
+        if (amt > state.balance) return showMessage("Insufficient balance.");
+        flow.draft.amount = amt;
+        flow.screen = "TAW_PIN";
+        return render();
+      }
+      if (flow.screen === "TAW_PIN") {
+        if (val !== state.pin) return showMessage("Incorrect PIN. Transaction cancelled.");
+        const ref = generateRef();
+        state.balance -= flow.draft.amount;
+
+        if (flow.draft.tawType === "CONVERT") {
+          const slsh = flow.draft.amount * EXCHANGE_RATE_SLSH;
+          state.slshBalance += slsh;
+          addTxn("TAW_FX", `$${flow.draft.amount.toFixed(2)} -> ${slsh.toLocaleString()} SLSH`, flow.draft.amount);
+          saveState();
+          return showMessage(
+            `Confirmed!\nConverted $${flow.draft.amount.toFixed(2)} to ${slsh.toLocaleString()} SLSH.\nRef: ${ref}\nUSD Balance: $${state.balance.toFixed(2)}\nSLSH Wallet: ${state.slshBalance.toLocaleString()} SLSH`
+          );
+        } else {
+          addTxn("AIRTIME", `For ${flow.draft.phone} (${ref})`, flow.draft.amount);
+          saveState();
+          return showMessage(
+            `Confirmed!\nPurchased $${flow.draft.amount.toFixed(2)} airtime for ${flow.draft.phone}.\nRef: ${ref}\nNew balance: $${state.balance.toFixed(2)}`
+          );
+        }
+      }
+    }
+
+    sendBtn.addEventListener("click", handleSend);
+    cancelBtn.addEventListener("click", restartSession);
+    resetSessionBtn.addEventListener("click", restartSession);
+    resetSessionBtn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") restartSession();
+    });
+    ussdInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") handleSend();
+    });
+
+    // Initialize
+    render();
+  </script>
+</body>
+</html>
+
